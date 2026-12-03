@@ -15,12 +15,18 @@ from _common import frameworkEnv, requireFramework
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__,
-                                     formatter_class=argparse.RawDescriptionHelpFormatter)
+                                     formatter_class=argparse.RawDescriptionHelpFormatter,
+                                     epilog='Tham số cho pacman.py / autograder.py đặt sau dấu --')
     parser.add_argument('project', choices=['p1', 'p2'])
     parser.add_argument('--autograder', action='store_true', help='chạy autograder.py thay vì pacman.py')
-    parser.add_argument('args', nargs=argparse.REMAINDER, help='tham số chuyển cho script (đặt sau --)')
+    argv = list(sys.argv[1:] if argv is None else argv)
+    # Mọi thứ sau '--' được chuyển nguyên cho pacman.py / autograder.py
+    if '--' in argv:
+        cut = argv.index('--')
+        argv, args = argv[:cut], argv[cut + 1:]
+    else:
+        args = []
     opts = parser.parse_args(argv)
-    args = opts.args[1:] if opts.args[:1] == ['--'] else opts.args
     cwd = requireFramework(opts.project)
     script = 'autograder.py' if opts.autograder else 'pacman.py'
     return subprocess.call([sys.executable, script] + args, cwd=cwd, env=frameworkEnv())

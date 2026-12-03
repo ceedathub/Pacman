@@ -1,17 +1,12 @@
-# Thư mục framework CS188
+# Framework CS188 (search.zip, bản fa25 v1.004)
 
-Giải nén framework **gốc** của UC Berkeley CS188 vào thẳng thư mục này (không lồng thêm thư mục con):
+Code gốc của UC Berkeley CS188, tải từ https://inst.eecs.berkeley.edu/~cs188/fa25/.
+Giữ nguyên ghi chú License/Attribution ở đầu mỗi file.
 
-- `p1_search/`      ← `search.zip`      (Project 1: Search)
-- `p2_multiagent/`  ← `multiagent.zip`  (Project 2: Multi-Agent Search)
-
-Nguồn: https://inst.eecs.berkeley.edu/~cs188/ → Projects. Dùng bản **Python 3**.
-
-Sau khi giải nén, kiểm tra:
+Chỉ sửa các phần `*** YOUR CODE HERE ***` thuộc phần mình phụ trách (xem `docs/PLAN.md`).
+Chạy từ thư mục gốc repo:
 
 ```bash
-python pacman.py -l tinyMaze -p GoWestAgent
-python autograder.py
+python tools/run.py p1 -- -l testMaze -p GoWestAgent
+python tools/run.py p1 --autograder
 ```
-
-Giữ nguyên ghi chú License/Attribution ở đầu mỗi file của Berkeley.

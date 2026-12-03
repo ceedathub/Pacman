@@ -9,8 +9,8 @@ trên framework **UC Berkeley CS188**.
 ## Cấu trúc repo
 
 ```
-p1_search/        Framework CS188 Project 1 (search.zip)     – A, B, C làm việc ở đây
-p2_multiagent/    Framework CS188 Project 2 (multiagent.zip) – D làm việc ở đây
+p1_search/        Framework CS188 Project 1 (search.zip, fa25) – A, B, C làm việc ở đây
+p2_multiagent/    Framework CS188 Project 2 (multiagent.zip, fa25) – D làm việc ở đây
 pacpilot/         Code dùng chung của nhóm
   mazeDistances.py   khoảng cách mê cung có cache (BFS mỗi ô nguồn đúng 1 lần)
   telemetry.py       đếm nút mở rộng, đo thời gian mỗi nước đi
@@ -29,15 +29,14 @@ docs/PLAN.md      kế hoạch dự án
 ## Cài đặt
 
 1. Python **3.10+** (kèm `tkinter` để xem đồ họa).
-2. Tải framework gốc từ trang CS188 (https://inst.eecs.berkeley.edu/~cs188/ → Projects):
-   giải nén `search.zip` vào `p1_search/` và `multiagent.zip` vào `p2_multiagent/`
-   (các file `pacman.py`, `game.py`, ... nằm trực tiếp trong thư mục đó).
+2. Framework CS188 (bản fa25, v1.004, tải từ https://inst.eecs.berkeley.edu/~cs188/fa25/)
+   **đã có sẵn** trong `p1_search/` và `p2_multiagent/` — không cần tải thêm.
 3. Tùy chọn, để vẽ biểu đồ: `pip install -r requirements.txt`
 
 Kiểm tra:
 
 ```bash
-python tools/run.py p1 -- -l tinyMaze -p GoWestAgent
+python tools/run.py p1 -- -l testMaze -p GoWestAgent
 python -m unittest discover -s tests
 ```
 

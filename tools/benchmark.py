@@ -68,6 +68,18 @@ def summarizeTelemetry(records):
             'max_move_ms': max(r['max_ms'] for r in records)}
 
 
+def errorSummary(proc):
+    """Một dòng mô tả lỗi: ưu tiên thông báo 'Method not implemented' của framework."""
+    for line in proc.stdout.splitlines():
+        if 'Method not implemented' in line:
+            return line.strip(' *')[:200]
+    for text in (proc.stderr, proc.stdout):
+        lines = [l for l in text.strip().splitlines() if l.strip()]
+        if lines:
+            return lines[-1][:200]
+    return 'exit code %d' % proc.returncode
+
+
 def buildCommand(run):
     cmd = [sys.executable, 'pacman.py', '-l', run['layout'], '-q']
     if run['kind'] == 'game':
@@ -97,8 +109,7 @@ def runOne(run, timeout):
         row.update(summarizeTelemetry(readJsonl(logPath)))
         if proc.returncode != 0:
             row['status'] = 'error'
-            lines = [l for l in proc.stderr.strip().splitlines() if l.strip()]
-            row['error'] = lines[-1][:200] if lines else 'exit code %d' % proc.returncode
+            row['error'] = errorSummary(proc)
         else:
             row['status'] = 'ok'
     except subprocess.TimeoutExpired:
@@ -110,8 +121,8 @@ def runOne(run, timeout):
     return row
 
 
-def loadRuns(only=None):
-    with open(CONFIG, encoding='utf-8') as f:
+def loadRuns(only=None, config=CONFIG):
+    with open(config, encoding='utf-8') as f:
         runs = json.load(f)['runs']
     if only:
         runs = [r for r in runs if any(o.lower() in r['name'].lower() for o in only)]
@@ -130,13 +141,14 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('--only', nargs='*', help='chỉ chạy các lượt có tên chứa chuỗi này')
+    parser.add_argument('--config', default=CONFIG, help='file JSON mô tả các lượt chạy')
     parser.add_argument('--list', action='store_true')
     parser.add_argument('--dry-run', action='store_true')
     parser.add_argument('--timeout', type=int, default=300, help='giây cho mỗi lượt (mặc định 300)')
     parser.add_argument('-o', '--output', help='đường dẫn CSV (mặc định results/benchmark_<time>.csv)')
     opts = parser.parse_args(argv)
 
-    runs = loadRuns(opts.only)
+    runs = loadRuns(opts.only, opts.config)
     if opts.list or opts.dry_run:
         for r in runs:
             line = r['name']

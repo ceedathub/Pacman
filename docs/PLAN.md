@@ -18,7 +18,7 @@ B và C cùng sửa `searchAgents.py` → mỗi người chỉ sửa phần củ
 
 | Tuần | Việc | Ai |
 |---|---|---|
-| 1 | Giải nén framework, autograder chạy; cả nhóm đọc PLAN, chạy được `tools/run.py` | Setup, tất cả |
+| 1 | ✅ Framework + công cụ đã sẵn sàng. Cả nhóm đọc PLAN, chạy được `tools/run.py` và autograder | Tất cả |
 | 1 | A xong BFS/UCS/A* (B, C, D cần dùng) | A |
 | 2–3 | Corners, Food heuristic, Multi-agent | B, C, D |
 | 2–3 | Chạy `heuristic_check`, heatmap, benchmark từng phần; báo lỗi sớm | Setup |

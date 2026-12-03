@@ -168,3 +168,22 @@ class HeatmapAsciiTest(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class RunArgsTest(unittest.TestCase):
+    def test_flags_before_double_dash_are_parsed(self):
+        import subprocess as sp
+        import run
+        calls = []
+        orig = sp.call
+        sp.call = lambda cmd, **kw: calls.append(cmd) or 0
+        try:
+            run.subprocess.call = sp.call
+            run.requireFramework = lambda project: '.'
+            run.main(['p1', '--autograder', '--', '-q', 'q1'])
+            run.main(['p2', '--', '-l', 'smallClassic', '--autograder-like'])
+        finally:
+            sp.call = orig
+            run.subprocess.call = orig
+        self.assertEqual(calls[0][1:], ['autograder.py', '-q', 'q1'])
+        self.assertEqual(calls[1][1:], ['pacman.py', '-l', 'smallClassic', '--autograder-like'])

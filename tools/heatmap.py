@@ -54,8 +54,9 @@ def renderPng(walls, counts, outPath, title='', path=None):
                           for x in range(walls.width)] for r in range(walls.height)])
 
     fig, ax = plt.subplots(figsize=(max(4, walls.width * 0.28), max(3, walls.height * 0.28)))
+    peak = max(counts.values()) if counts else 1
     im = ax.imshow(np.ma.masked_where(np.isnan(data) | (data == 0), data), cmap='Reds',
-                   interpolation='nearest')
+                   vmin=0, vmax=max(peak, 1), interpolation='nearest')
     ax.imshow(wallMask, cmap='Blues', vmin=0, vmax=1.4, interpolation='nearest')
     if path:
         xs = [p[0] for p in path]
