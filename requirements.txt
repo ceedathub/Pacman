@@ -1,0 +1,3 @@
+# Framework CS188 chỉ cần thư viện chuẩn của Python 3 (kèm tkinter để hiện đồ họa).
+# matplotlib là tùy chọn: dùng cho tools/heatmap.py và tools/plot_results.py.
+matplotlib>=3.7

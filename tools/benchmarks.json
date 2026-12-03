@@ -1,0 +1,22 @@
+{
+  "_comment": "Danh sách lượt chạy cho tools/benchmark.py. kind=search: chạy 1 lần, đọc chi phí/số nút. kind=game: chạy n ván, đọc điểm/tỷ lệ thắng/thời gian mỗi nước.",
+  "runs": [
+    {"name": "mediumMaze-bfs",        "kind": "search", "project": "p1", "layout": "mediumMaze",    "agent": "SearchAgent", "args": "fn=bfs"},
+    {"name": "mediumMaze-ucs",        "kind": "search", "project": "p1", "layout": "mediumMaze",    "agent": "SearchAgent", "args": "fn=ucs"},
+    {"name": "mediumMaze-astar-manh", "kind": "search", "project": "p1", "layout": "mediumMaze",    "agent": "SearchAgent", "args": "fn=astar,heuristic=manhattanHeuristic"},
+    {"name": "bigMaze-bfs",           "kind": "search", "project": "p1", "layout": "bigMaze",       "agent": "SearchAgent", "args": "fn=bfs"},
+    {"name": "bigMaze-astar-manh",    "kind": "search", "project": "p1", "layout": "bigMaze",       "agent": "SearchAgent", "args": "fn=astar,heuristic=manhattanHeuristic"},
+    {"name": "bigMaze-astar-eucl",    "kind": "search", "project": "p1", "layout": "bigMaze",       "agent": "SearchAgent", "args": "fn=astar,heuristic=euclideanHeuristic"},
+    {"name": "mediumCorners-bfs",     "kind": "search", "project": "p1", "layout": "mediumCorners", "agent": "SearchAgent", "args": "fn=bfs,prob=CornersProblem"},
+    {"name": "mediumCorners-astar",   "kind": "search", "project": "p1", "layout": "mediumCorners", "agent": "AStarCornersAgent", "args": ""},
+    {"name": "trickySearch-ucs",      "kind": "search", "project": "p1", "layout": "trickySearch",  "agent": "SearchAgent", "args": "fn=ucs,prob=FoodSearchProblem", "timeout": 600},
+    {"name": "trickySearch-astar",    "kind": "search", "project": "p1", "layout": "trickySearch",  "agent": "AStarFoodSearchAgent", "args": ""},
+    {"name": "bigSearch-closestDot",  "kind": "search", "project": "p1", "layout": "bigSearch",     "agent": "ClosestDotSearchAgent", "args": ""},
+
+    {"name": "mediumClassic-alphabeta-d2", "kind": "game", "project": "p2", "layout": "mediumClassic", "agent": "AlphaBetaAgent",  "args": "evalFn=better,depth=2", "n": 20},
+    {"name": "mediumClassic-expectimax-d2", "kind": "game", "project": "p2", "layout": "mediumClassic", "agent": "ExpectimaxAgent", "args": "evalFn=better,depth=2", "n": 100},
+    {"name": "smallClassic-expectimax-d2",  "kind": "game", "project": "p2", "layout": "smallClassic",  "agent": "ExpectimaxAgent", "args": "evalFn=better,depth=2", "n": 100},
+    {"name": "trappedClassic-minimax-d3",   "kind": "game", "project": "p2", "layout": "trappedClassic", "agent": "MinimaxAgent",   "args": "depth=3", "n": 10},
+    {"name": "trappedClassic-expectimax-d3","kind": "game", "project": "p2", "layout": "trappedClassic", "agent": "ExpectimaxAgent","args": "depth=3", "n": 10}
+  ]
+}
