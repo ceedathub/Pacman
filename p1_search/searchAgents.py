@@ -42,6 +42,11 @@ import util
 import time
 import search
 import pacman
+from pathlib import Path
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "pacpilot"))
+from mazeDistances import getMazeDistances
 
 class GoWestAgent(Agent):
     "An agent that goes West until it can't."
@@ -118,7 +123,7 @@ class SearchAgent(Agent):
         if self.actions == None:
             self.actions = []
         totalCost = problem.getCostOfActions(self.actions)
-        print('Path found with total cost of %d in %.1f seconds' % (totalCost, time.time() - starttime))
+        print('Path found with total cost of %d in %.6f seconds' % (totalCost, time.time() - starttime))
         if '_expanded' in dir(problem): print('Search nodes expanded: %d' % problem._expanded)
 
     def getAction(self, state):
@@ -284,6 +289,8 @@ class CornersProblem(search.SearchProblem):
         self.walls = startingGameState.getWalls()
         self.startingPosition = startingGameState.getPacmanPosition()
         top, right = self.walls.height-2, self.walls.width-2
+        self.cornerMaps = {}
+        self.tours = {}
         self.corners = ((1,1), (1,top), (right, 1), (right, top))
         for corner in self.corners:
             if not startingGameState.hasFood(*corner):
@@ -295,15 +302,13 @@ class CornersProblem(search.SearchProblem):
         Returns the start state (in your state space, not the full Pacman state
         space)
         """
-        "*** YOUR CODE HERE ***"
-        util.raiseNotDefined()
+        return self.startingPosition, frozenset(self.corners) - {self.startingPosition}
 
     def isGoalState(self, state: Any):
         """
         Returns whether this search state is a goal state of the problem.
         """
-        "*** YOUR CODE HERE ***"
-        util.raiseNotDefined()
+        return not state[1]
 
     def getSuccessors(self, state: Any):
         """
@@ -318,14 +323,11 @@ class CornersProblem(search.SearchProblem):
 
         successors = []
         for action in [Directions.NORTH, Directions.SOUTH, Directions.EAST, Directions.WEST]:
-            # Add a successor state to the successor list if the action is legal
-            # Here's a code snippet for figuring out whether a new position hits a wall:
-            #   x,y = currentPosition
-            #   dx, dy = Actions.directionToVector(action)
-            #   nextx, nexty = int(x + dx), int(y + dy)
-            #   hitsWall = self.walls[nextx][nexty]
-
-            "*** YOUR CODE HERE ***"
+            (x, y), remaining = state
+            dx, dy = Actions.directionToVector(action)
+            pos = int(x + dx), int(y + dy)
+            if not self.walls[pos[0]][pos[1]]:
+                successors.append(((pos, remaining - {pos}), action, 1))
 
         self._expanded += 1 # DO NOT CHANGE
         return successors
@@ -357,11 +359,26 @@ def cornersHeuristic(state: Any, problem: CornersProblem):
     shortest path from the state to a goal of the problem; i.e.  it should be
     admissible (as well as consistent).
     """
-    corners = problem.corners # These are the corner coordinates
-    walls = problem.walls # These are the walls of the maze, as a Grid (game.py)
+    pos, remaining = state
+    if not remaining:
+        return 0
+    if not problem.cornerMaps:
+        maze = getMazeDistances(problem.walls)
+        problem.cornerMaps = {c: maze.distancesFrom(c) for c in problem.corners}
 
-    "*** YOUR CODE HERE ***"
-    return 0 # Default to trivial solution
+    # Only cache the suffix after reaching a corner. The current position
+    # varies frequently, while (first corner, other corners) has <= 32 keys.
+    def tour(first, others):
+        key = first, others
+        if key not in problem.tours:
+            problem.tours[key] = min(
+                (problem.cornerMaps[nxt].get(first, float("inf"))
+                 + tour(nxt, others - {nxt}) for nxt in others), default=0)
+        return problem.tours[key]
+
+    return min(problem.cornerMaps[c].get(pos, float("inf")) + tour(c, remaining - {c})
+               for c in remaining)
+
 
 class AStarCornersAgent(SearchAgent):
     "A SearchAgent for FoodSearchProblem using A* and your foodHeuristic"
@@ -453,9 +470,38 @@ def foodHeuristic(state: Tuple[Tuple, List[List]], problem: FoodSearchProblem):
     Subsequent calls to this heuristic can access
     problem.heuristicInfo['wallCount']
     """
-    position, foodGrid = state
-    "*** YOUR CODE HERE ***"
-    return 0
+    pos, grid = state
+    food = tuple(grid.asList())
+    if not food:
+        return 0
+    cache = problem.heuristicInfo
+    if "maps" not in cache:
+        maze = getMazeDistances(problem.walls)
+        cache["maps"] = {dot: maze.distancesFrom(dot) for dot in problem.start[1].asList()}
+    maps = cache["maps"]
+    infinity = float("inf")
+    trees = cache.setdefault("mst", {})
+    if food not in trees:
+        # Prim on the complete graph of remaining dots in the maze metric.
+        edges = {dot: maps[food[0]].get(dot, infinity) for dot in food[1:]}
+        weight = 0
+        while edges:
+            nearest = min(edges, key=edges.get)
+            weight += edges.pop(nearest)
+            for dot in edges:
+                edges[dot] = min(edges[dot], maps[nearest].get(dot, infinity))
+        trees[food] = weight
+    return trees[food] + min(maps[dot].get(pos, infinity) for dot in food)
+
+
+def extremePairHeuristic(state, problem):
+    """Minimum travel along the x+y projection covering both extremes."""
+    pos, grid = state
+    values = [sum(dot) for dot in grid.asList()]
+    if not values:
+        return 0
+    low, high = min(values), max(values)
+    return high - low + min(abs(sum(pos) - low), abs(sum(pos) - high))
 
 class ClosestDotSearchAgent(SearchAgent):
     "Search for all food using a sequence of searches"
@@ -485,8 +531,7 @@ class ClosestDotSearchAgent(SearchAgent):
         walls = gameState.getWalls()
         problem = AnyFoodSearchProblem(gameState)
 
-        "*** YOUR CODE HERE ***"
-        util.raiseNotDefined()
+        return search.bfs(problem)
 
 class AnyFoodSearchProblem(PositionSearchProblem):
     """
@@ -521,8 +566,7 @@ class AnyFoodSearchProblem(PositionSearchProblem):
         """
         x,y = state
 
-        "*** YOUR CODE HERE ***"
-        util.raiseNotDefined()
+        return self.food[x][y]
 
 def mazeDistance(point1: Tuple[int, int], point2: Tuple[int, int], gameState: pacman.GameState) -> int:
     """
@@ -541,3 +585,140 @@ def mazeDistance(point1: Tuple[int, int], point2: Tuple[int, int], gameState: pa
     assert not walls[x2][y2], 'point2 is a wall: ' + str(point2)
     prob = PositionSearchProblem(gameState, start=point1, goal=point2, warn=False, visualize=False)
     return len(search.bfs(prob))
+
+
+class HeuristicAgent(Agent):
+    """Rank moves by short-term survival, then food, capsules and exploration."""
+
+    HORIZON = 5
+
+    def registerInitialState(self, state):
+        self.walls = state.getWalls()
+        self.maze = getMazeDistances(self.walls)
+        self.history = []
+        self.neighbors = {
+            pos: tuple(n for n in Actions.getLegalNeighbors(pos, self.walls) if n != pos)
+            for pos in self.maze.openCells()
+        }
+        self.deadEnds = self._deadEnds()
+        self.ghostSteps = {}
+
+    def _deadEnds(self):
+        """Map each cell in a blind alley to its exit and depth."""
+        ends = {}
+        for tip, adjacent in self.neighbors.items():
+            if len(adjacent) != 1:
+                continue
+            path = [tip]
+            cell = adjacent[0]
+            while len(self.neighbors[cell]) == 2:
+                a, b = self.neighbors[cell]
+                cell, previous = (b if a == path[-1] else a), cell
+                path.append(previous)
+            if len(self.neighbors[cell]) >= 3:
+                for depth, pos in enumerate(reversed(path), 1):
+                    ends[pos] = (cell, depth)
+        return ends
+
+    def _nextGhost(self, conf, timer):
+        # The geometry repeats across turns. Cache full-speed transitions only.
+        if not timer and conf in self.ghostSteps:
+            return self.ghostSteps[conf]
+        actions = Actions.getPossibleActions(conf, self.walls)
+        if Directions.STOP in actions:
+            actions.remove(Directions.STOP)
+        reverse = Actions.reverseDirection(conf.direction)
+        if len(actions) > 1 and reverse in actions:
+            actions.remove(reverse)
+        following = []
+        for action in actions:
+            vector = Actions.directionToVector(action, 0.5 if timer else 1)
+            child = conf.generateSuccessor(vector)
+            if timer == 1:
+                child.pos = util.nearestPoint(child.pos)
+            following.append(child)
+        if not timer:
+            self.ghostSteps[conf] = following
+        return following
+
+    def _threats(self, ghosts, current):
+        """Possible lethal cells before and after each ghost move."""
+        danger = [set() for _ in range(self.HORIZON)]
+        for ghost in ghosts:
+            timer = ghost.scaredTimer
+            if timer > self.HORIZON:
+                continue
+            if util.manhattanDistance(current, ghost.getPosition()) > 2 * self.HORIZON:
+                continue
+            configs = {ghost.configuration}
+            for cells in danger:
+                following = set()
+                for conf in configs:
+                    if timer == 0:
+                        cells.add(conf.pos)
+                    following.update(self._nextGhost(conf, timer))
+                if timer <= 1:
+                    cells.update(child.pos for child in following)
+                configs = following
+                timer = max(timer - 1, 0)
+        return danger
+
+    def getAction(self, state):
+        current = state.getPacmanPosition()
+        self.history = (self.history + [current])[-12:]
+        food = state.getFood().asList()
+        capsules = set(state.getCapsules())
+        ghosts = state.getGhostStates()
+        danger = self._threats(ghosts, current)
+        last = food[0] if len(food) == 1 else None
+
+        escape = {}
+
+        def survival(pos, turn):
+            # A capsule takes effect before collisions. Eating the last dot wins.
+            if pos in capsules or pos == last:
+                return self.HORIZON
+            if pos in danger[turn]:
+                return turn
+            if turn + 1 == self.HORIZON:
+                return self.HORIZON
+            if (pos, turn) in escape:
+                return escape[pos, turn]
+            best = turn + 1
+            for cell in self.neighbors[pos] + (pos,):
+                best = max(best, survival(cell, turn + 1))
+                if best == self.HORIZON:
+                    break
+            escape[pos, turn] = best
+            return best
+
+        def evaluate(action):
+            pos = Actions.getSuccessor(current, action)
+            distances = self.maze.distancesFrom(pos)
+            nearest = min((distances.get(dot, float("inf")) for dot in food), default=0)
+            value = -3 * nearest + 10 * (pos in food) - 4 * self.history.count(pos)
+            if action == Directions.STOP:
+                value -= 6
+            closest = float("inf")
+            for ghost in ghosts:
+                cell = util.nearestPoint(ghost.getPosition())
+                d = distances.get(cell, float("inf"))
+                if ghost.scaredTimer > d + 1:
+                    value += 55 / (1 + d)
+                else:
+                    closest = min(closest, d)
+            if pos == last:
+                value += 1000
+            elif pos in capsules:
+                value += 50
+            elif closest <= 5:
+                value -= 26 / max(0.25, closest - 1)
+                if capsules:
+                    value -= 3 * min(distances.get(c, float("inf")) for c in capsules)
+                if pos in self.deadEnds:
+                    exit_cell, depth = self.deadEnds[pos]
+                    if closest <= 2 * depth + 2 and exit_cell not in capsules:
+                        value -= 12 * depth
+            return survival(pos, 0), value
+
+        return max(state.getLegalActions(0), key=evaluate)

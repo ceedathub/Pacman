@@ -1,0 +1,134 @@
+{
+  "runs": [
+    {
+      "name": "mediumMaze-bfs",
+      "kind": "search",
+      "project": "p1",
+      "layout": "mediumMaze",
+      "agent": "SearchAgent",
+      "args": "fn=bfs"
+    },
+    {
+      "name": "mediumMaze-ucs",
+      "kind": "search",
+      "project": "p1",
+      "layout": "mediumMaze",
+      "agent": "SearchAgent",
+      "args": "fn=ucs"
+    },
+    {
+      "name": "mediumMaze-astar-manh",
+      "kind": "search",
+      "project": "p1",
+      "layout": "mediumMaze",
+      "agent": "SearchAgent",
+      "args": "fn=astar,heuristic=manhattanHeuristic"
+    },
+    {
+      "name": "bigMaze-bfs",
+      "kind": "search",
+      "project": "p1",
+      "layout": "bigMaze",
+      "agent": "SearchAgent",
+      "args": "fn=bfs"
+    },
+    {
+      "name": "bigMaze-astar-manh",
+      "kind": "search",
+      "project": "p1",
+      "layout": "bigMaze",
+      "agent": "SearchAgent",
+      "args": "fn=astar,heuristic=manhattanHeuristic"
+    },
+    {
+      "name": "bigMaze-astar-eucl",
+      "kind": "search",
+      "project": "p1",
+      "layout": "bigMaze",
+      "agent": "SearchAgent",
+      "args": "fn=astar,heuristic=euclideanHeuristic"
+    },
+    {
+      "name": "mediumCorners-bfs",
+      "kind": "search",
+      "project": "p1",
+      "layout": "mediumCorners",
+      "agent": "SearchAgent",
+      "args": "fn=bfs,prob=CornersProblem"
+    },
+    {
+      "name": "mediumCorners-astar",
+      "kind": "search",
+      "project": "p1",
+      "layout": "mediumCorners",
+      "agent": "AStarCornersAgent",
+      "args": ""
+    },
+    {
+      "name": "trickySearch-ucs",
+      "kind": "search",
+      "project": "p1",
+      "layout": "trickySearch",
+      "agent": "SearchAgent",
+      "args": "fn=ucs,prob=FoodSearchProblem",
+      "timeout": 600
+    },
+    {
+      "name": "trickySearch-astar",
+      "kind": "search",
+      "project": "p1",
+      "layout": "trickySearch",
+      "agent": "AStarFoodSearchAgent",
+      "args": ""
+    },
+    {
+      "name": "bigSearch-closestDot",
+      "kind": "search",
+      "project": "p1",
+      "layout": "bigSearch",
+      "agent": "ClosestDotSearchAgent",
+      "args": ""
+    },
+    {
+      "name": "bigMaze-dfs",
+      "kind": "search",
+      "project": "p1",
+      "layout": "bigMaze",
+      "agent": "SearchAgent",
+      "args": "fn=dfs"
+    },
+    {
+      "name": "bigMaze-ucs",
+      "kind": "search",
+      "project": "p1",
+      "layout": "bigMaze",
+      "agent": "SearchAgent",
+      "args": "fn=ucs"
+    },
+    {
+      "name": "bigMaze-greedy",
+      "kind": "search",
+      "project": "p1",
+      "layout": "bigMaze",
+      "agent": "SearchAgent",
+      "args": "fn=greedy,heuristic=manhattanHeuristic"
+    },
+    {
+      "name": "trickySearch-extreme",
+      "kind": "search",
+      "project": "p1",
+      "layout": "trickySearch",
+      "agent": "SearchAgent",
+      "args": "fn=astar,prob=FoodSearchProblem,heuristic=extremePairHeuristic"
+    },
+    {
+      "name": "mediumClassic-heuristic",
+      "kind": "game",
+      "project": "p1",
+      "layout": "mediumClassic",
+      "agent": "HeuristicAgent",
+      "args": "",
+      "n": 100
+    }
+  ]
+}
