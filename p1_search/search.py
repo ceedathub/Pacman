@@ -17,6 +17,8 @@ In search.py, you will implement generic search algorithms which are called by
 Pacman agents (in searchAgents.py).
 """
 
+from collections import deque
+
 import util
 
 class SearchProblem:
@@ -86,18 +88,27 @@ def depthFirstSearch(problem: SearchProblem):
     print("Is the start a goal?", problem.isGoalState(problem.getStartState()))
     print("Start's successors:", problem.getSuccessors(problem.getStartState()))
     """
-    "*** YOUR CODE HERE ***"
-    util.raiseNotDefined()
+    return _search(problem, "dfs")
 
 def breadthFirstSearch(problem: SearchProblem):
     """Search the shallowest nodes in the search tree first."""
-    "*** YOUR CODE HERE ***"
-    util.raiseNotDefined()
+    start = problem.getStartState()
+    queue = deque([(start, None)])
+    seen = {start}
+    while queue:
+        state, path = queue.popleft()
+        if problem.isGoalState(state):
+            return _unwind(path)
+        for child, action, _ in problem.getSuccessors(state):
+            # With unit costs, first discovery already gives a shortest path.
+            if child not in seen:
+                seen.add(child)
+                queue.append((child, (action, path)))
+    return []
 
 def uniformCostSearch(problem: SearchProblem):
     """Search the node of least total cost first."""
-    "*** YOUR CODE HERE ***"
-    util.raiseNotDefined()
+    return _search(problem, "ucs")
 
 def nullHeuristic(state, problem=None):
     """
@@ -108,8 +119,7 @@ def nullHeuristic(state, problem=None):
 
 def aStarSearch(problem: SearchProblem, heuristic=nullHeuristic):
     """Search the node that has the lowest combined cost and heuristic first."""
-    "*** YOUR CODE HERE ***"
-    util.raiseNotDefined()
+    return _search(problem, "astar", heuristic)
 
 
 # Abbreviations
@@ -117,3 +127,59 @@ bfs = breadthFirstSearch
 dfs = depthFirstSearch
 astar = aStarSearch
 ucs = uniformCostSearch
+
+def greedyBestFirstSearch(problem, heuristic=nullHeuristic):
+    return _search(problem, "greedy", heuristic)
+
+
+greedy = greedyBestFirstSearch
+
+
+def _unwind(path):
+    actions = []
+    while path is not None:
+        action, path = path
+        actions.append(action)
+    return actions[::-1]
+
+
+def _search(problem, mode, heuristic=nullHeuristic):
+    """Use immutable parent links so reopening a state preserves prior paths."""
+    weighted = mode in ("ucs", "astar")
+    frontier = util.Stack() if mode == "dfs" else util.PriorityQueue()
+    start = problem.getStartState()
+    best = {start: 0}
+    closed = set()
+
+    def push(state, cost, path):
+        item = (state, cost, path)
+        if mode == "dfs":
+            frontier.push(item)
+        else:
+            priority = cost if weighted else 0
+            if mode != "ucs":
+                priority += heuristic(state, problem)
+            frontier.push(item, priority)
+
+    push(start, 0, None)
+    while not frontier.isEmpty():
+        state, cost, path = frontier.pop()
+        if weighted:
+            if cost > best[state]:
+                continue
+        elif state in closed:
+            continue
+        else:
+            closed.add(state)
+        if problem.isGoalState(state):
+            return _unwind(path)
+        for child, action, step in problem.getSuccessors(state):
+            new_cost = cost + step
+            if weighted:
+                if new_cost >= best.get(child, float("inf")):
+                    continue
+                best[child] = new_cost
+            elif child in closed:
+                continue
+            push(child, new_cost, (action, path))
+    return []
