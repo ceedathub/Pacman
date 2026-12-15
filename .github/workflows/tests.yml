@@ -12,6 +12,11 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
+      - name: Install dependencies
+        run: |
+          python -m pip install -r requirements.txt
+          python -m pip install numpy gymnasium
+          python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
       - name: Unit tests (pacpilot/ + tools/)
         run: python -m unittest discover -s tests -v
       - name: Autograder P1 (nếu đã có framework)
