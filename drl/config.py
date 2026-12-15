@@ -1,0 +1,34 @@
+
+# drl/config.py
+
+# Environment
+LAYOUT = "testClassic"
+MAX_STEPS = 1000
+SEED = 42
+
+# Learning
+LEARNING_RATE = 0.0001
+GAMMA = 0.99
+BATCH_SIZE = 64
+
+# Experience Replay
+BUFFER_SIZE = 50000
+WARMUP_STEPS = 1000
+
+# Exploration
+EPSILON_START = 1.0
+EPSILON_END = 0.05
+EPSILON_DECAY_STEPS = 50000
+
+# Training
+EPISODES = 2000
+TRAIN_FREQUENCY = 4
+TARGET_UPDATE_INTERVAL = 1000  # Optimizer updates
+
+# Logging
+LOG_INTERVAL = 10
+SAVE_INTERVAL = 100
+CHECKPOINT_DIR = "checkpoints"
+
+# Hardware
+DEVICE = None
