@@ -12,7 +12,7 @@ def encode_state(state):
         (6, height, width),
         dtype=np.float32
     )
-
+    # 6 channels: walls, pacman, food, ghost, scared ghost, capsule;
     def mark(channel, position):
         x, y = position
         x = int(x + 0.5)
