@@ -46,38 +46,147 @@ def get_epsilon(step, warmup_steps):
 
 
 # Save model checkpoint
-def save_checkpoint(agent, path, episode, step, obs_shape, args):
+def save_checkpoint(
+    agent, path, episode, step,
+    obs_shape, args, full=False
+):
 
-    torch.save(
-        {
-            "episode": episode,
-            "global_step": step,
-            "train_steps": agent.train_steps,
+    checkpoint = {
+        "episode": episode,
+        "global_step": step,
+        "train_steps": agent.train_steps,
 
-            "model_state_dict":
-                agent.policy_net.state_dict(),
+        "model_state_dict":
+            agent.policy_net.state_dict(),
 
-            "target_state_dict":
-                agent.target_net.state_dict(),
+        "target_state_dict":
+            agent.target_net.state_dict(),
 
-            "optimizer_state_dict":
-                agent.optimizer.state_dict(),
+        "optimizer_state_dict":
+            agent.optimizer.state_dict(),
 
-            "input_shape": obs_shape,
+        "input_shape": obs_shape,
 
-            "config": {
-                **{
-                    key: value
-                    for key, value in vars(config).items()
-                    if key.isupper()
-                },
-                "EPISODES": args.episodes,
-                "WARMUP_STEPS": args.warmup_steps,
-                "DEVICE": str(agent.device)
-            }
-        },
-        path
+        "config": {
+            **{
+                key: value
+                for key, value in vars(config).items()
+                if key.isupper()
+            },
+            "EPISODES": args.episodes,
+            "WARMUP_STEPS": args.warmup_steps,
+            "DEVICE": str(agent.device)
+        }
+    }
+
+    if full:
+        checkpoint["replay_buffer"] = (
+            agent.memory.state_dict()
+        )
+
+        checkpoint["random_state"] = random.getstate()
+        checkpoint["torch_rng_state"] = torch.get_rng_state()
+
+        if agent.device.type == "cuda":
+            checkpoint["cuda_rng_state"] = (
+                torch.cuda.get_rng_state_all()
+            )
+
+    path = Path(path)
+    temp_path = path.with_suffix(".tmp")
+
+    torch.save(checkpoint, temp_path)
+    temp_path.replace(path)
+
+
+def load_checkpoint(agent, path, obs_shape, args):
+
+    checkpoint = torch.load(
+        path,
+        map_location="cpu",
+        weights_only=True
     )
+
+    if tuple(checkpoint["input_shape"]) != tuple(obs_shape):
+        raise ValueError("Incompatible input shape")
+
+    saved_config = checkpoint["config"]
+
+    keys = [
+        "LAYOUT",
+        "MAX_STEPS",
+        "SEED",
+        "GAMMA",
+        "LEARNING_RATE",
+        "BATCH_SIZE",
+        "BUFFER_SIZE",
+        "EPSILON_START",
+        "EPSILON_END",
+        "EPSILON_DECAY_STEPS",
+        "TRAIN_FREQUENCY",
+        "TARGET_UPDATE_INTERVAL"
+    ]
+
+    for key in keys:
+        if saved_config[key] != getattr(config, key):
+            raise ValueError(
+                f"Incompatible config: {key}"
+            )
+
+    if saved_config["WARMUP_STEPS"] != args.warmup_steps:
+        raise ValueError("Incompatible warmup steps")
+
+    agent.policy_net.load_state_dict(
+        checkpoint["model_state_dict"]
+    )
+
+    agent.target_net.load_state_dict(
+        checkpoint["target_state_dict"]
+    )
+
+    agent.optimizer.load_state_dict(
+        checkpoint["optimizer_state_dict"]
+    )
+
+    agent.train_steps = checkpoint["train_steps"]
+
+    if "replay_buffer" in checkpoint:
+
+        agent.memory.load_state_dict(
+            checkpoint["replay_buffer"]
+        )
+
+        print("Replay Buffer restored:", len(agent.memory))
+
+    else:
+        print("Legacy checkpoint: Replay Buffer is empty.")
+
+    if "random_state" in checkpoint:
+        random.setstate(checkpoint["random_state"])
+
+    if "torch_rng_state" in checkpoint:
+        torch.set_rng_state(checkpoint["torch_rng_state"])
+
+    if (
+        agent.device.type == "cuda"
+        and "cuda_rng_state" in checkpoint
+        and len(checkpoint["cuda_rng_state"])
+            == torch.cuda.device_count()
+    ):
+        torch.cuda.set_rng_state_all(
+            checkpoint["cuda_rng_state"]
+        )
+
+    start_episode = checkpoint["episode"] + 1
+    global_step = checkpoint["global_step"]
+
+    print("Checkpoint loaded:", path)
+    print("Resume from episode:", start_episode)
+    print("Global step:", global_step)
+    print("Training updates:", agent.train_steps)
+
+    return start_episode, global_step
+
 
 
 def train(args):
@@ -118,6 +227,21 @@ def train(args):
 
     # Track training progress
     global_step = 0
+    start_episode = 1
+
+    if args.resume:
+
+        start_episode, global_step = load_checkpoint(
+            agent,
+            args.resume,
+            obs_shape,
+            args
+    )
+
+    if start_episode > args.episodes:
+        raise ValueError(
+            "Target episodes must exceed checkpoint episode"
+        )
 
     recent_scores = deque(maxlen=100)
     recent_wins = deque(maxlen=100)
@@ -156,8 +280,7 @@ def train(args):
             ])
 
             # Training loop
-            for episode in range(1, args.episodes + 1):
-
+            for episode in range(start_episode, args.episodes + 1):
                 state, info = env.reset(
                     seed=config.SEED + episode - 1
                 )
@@ -206,11 +329,7 @@ def train(args):
                     episode_reward += reward
 
                     # 5. Update neural network
-                    if (
-                        global_step >= args.warmup_steps
-                        and global_step
-                        % config.TRAIN_FREQUENCY == 0
-                    ):
+                    if (global_step >= args.warmup_steps and len(agent.memory) >= max(args.warmup_steps,config.BATCH_SIZE) and global_step % config.TRAIN_FREQUENCY == 0):
                         loss = agent.update()
 
                         if loss is not None:
@@ -303,7 +422,26 @@ def train(args):
                         obs_shape,
                         args
                     )
+                if episode % config.SAVE_INTERVAL == 0:
 
+                    save_checkpoint(
+                        agent,
+                        checkpoint_dir / f"dqn_{episode}.pt",
+                        episode,
+                        global_step,
+                        obs_shape,
+                        args
+                    )
+
+                    save_checkpoint(
+                        agent,
+                        checkpoint_dir / "dqn_latest.pt",
+                        episode,
+                        global_step,
+                        obs_shape,
+                        args,
+                        full=True
+                    )
         # Save final model
         save_checkpoint(
             agent,
@@ -314,6 +452,15 @@ def train(args):
             args
         )
 
+        save_checkpoint(
+            agent,
+            checkpoint_dir / "dqn_latest.pt",
+            args.episodes,
+            global_step,
+            obs_shape,
+            args,
+            full=True
+        )
         print("Training completed!")
         print("Total updates:", agent.train_steps)
         print("Logs:", run_dir)
@@ -347,7 +494,13 @@ if __name__ == "__main__":
         choices=["cpu", "cuda"],
         default=config.DEVICE
     )
-
+    parser.add_argument(
+        "--resume",
+        type=str,
+        default=None,
+        help="Path to checkpoint for resuming training"
+    )
+    
     args = parser.parse_args()
 
     train(args)
