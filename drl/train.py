@@ -12,6 +12,7 @@ from pathlib import Path
 import numpy as np
 import torch
 
+from drl.validation import validate
 from drl import config
 from drl.environment import PacmanEnv
 from drl.agent import DQNAgent
@@ -246,14 +247,109 @@ def train(args):
     recent_scores = deque(maxlen=100)
     recent_wins = deque(maxlen=100)
 
+    # Validation tracking
+    best_key = None
+
+    validation_path = run_dir / "validation.csv"
+
+    with open(
+        validation_path,
+        "w",
+        newline="",
+        encoding="utf-8"
+    ) as file:
+
+        writer = csv.writer(file)
+
+        writer.writerow([
+            "episode",
+            "global_step",
+            "wins",
+            "win_rate",
+            "avg_score",
+            "avg_steps",
+            "is_best"
+        ])
+
+    
+    def run_validation(episode):
+
+        nonlocal best_key
+
+        metrics = validate(
+            model=agent.policy_net,
+            layout_name=config.LAYOUT,
+            max_steps=config.MAX_STEPS,
+            episodes=config.VALIDATION_EPISODES,
+            seed=config.VALIDATION_SEED,
+            device=agent.device
+        )
+
+        win_rate = metrics["win_rate"]
+        avg_score = metrics["avg_score"]
+
+        current_key = (win_rate, avg_score)
+
+        is_best = (
+            best_key is None
+            or current_key > best_key
+        )
+
+        if is_best:
+
+            save_checkpoint(
+                agent,
+                checkpoint_dir / "dqn_best.pt",
+                episode,
+                global_step,
+                obs_shape,
+                args
+            )
+
+            best_key = current_key
+
+            print(
+                "[VALIDATION] New best checkpoint saved!",
+                flush=True
+            )
+
+        with open(
+            validation_path,
+            "a",
+            newline="",
+            encoding="utf-8"
+        ) as file:
+
+            writer = csv.writer(file)
+
+            writer.writerow([
+                episode,
+                global_step,
+                metrics["wins"],
+                win_rate,
+                avg_score,
+                metrics["avg_steps"],
+                int(is_best)
+            ])
+
+        print(
+            f"[VALIDATION] Episode {episode} | "
+            f"Win Rate: {win_rate:.2f}% | "
+            f"Avg Score: {avg_score:.2f} | "
+            f"Best Win Rate: {best_key[0]:.2f}%",
+            flush=True
+        )
+
+    
     print("Device:", agent.device)
     print("Layout:", config.LAYOUT)
     print("Observation shape:", obs_shape)
     print("Episodes:", args.episodes)
     print("Training started!")
-
+ 
     try:
-
+        # Evaluate the initial or resumed model
+        run_validation(start_episode - 1)
         with open(
             run_dir / "training.csv",
             "w",
@@ -433,6 +529,7 @@ def train(args):
                         args
                     )
 
+                # Save the latest checkpoint
                     save_checkpoint(
                         agent,
                         checkpoint_dir / "dqn_latest.pt",
@@ -442,6 +539,10 @@ def train(args):
                         args,
                         full=True
                     )
+                # Periodic validation
+                if (episode % config.VALIDATION_INTERVAL == 0 or episode == args.episodes):
+                    run_validation(episode)
+                
         # Save final model
         save_checkpoint(
             agent,
