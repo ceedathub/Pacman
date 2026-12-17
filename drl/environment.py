@@ -6,7 +6,8 @@ import numpy as np
 from drl.framework import (
     GameState, Directions, load_layout
 )
-from drl.state_encoder import encode_state
+
+from drl.state_encoder import encode_state, get_num_channels
 
 
 ACTIONS = [
@@ -21,12 +22,13 @@ ACTIONS = [
 class PacmanEnv(gym.Env):
 
     def __init__(self, layout_name="testClassic",
-                 max_steps=1000):
+             max_steps=1000, encoder_version=1):
 
         super().__init__()
 
         self.board = load_layout(layout_name)
         self.max_steps = max_steps
+        self.encoder_version = encoder_version
 
         self.action_space = gym.spaces.Discrete(5)
 
@@ -34,13 +36,13 @@ class PacmanEnv(gym.Env):
             low=0,
             high=1,
             shape=(
-                6,
+                get_num_channels(encoder_version),
                 self.board.height,
                 self.board.width
             ),
             dtype=np.float32
         )
-
+    
     def action_mask(self):
         legal = self.state.getLegalActions(0)
 
@@ -60,7 +62,7 @@ class PacmanEnv(gym.Env):
 
         self.steps = 0
 
-        return encode_state(self.state), {
+        return encode_state(self.state, version=self.encoder_version), {
             "action_mask": self.action_mask()
         }
 
@@ -105,7 +107,7 @@ class PacmanEnv(gym.Env):
         GameState.getAndResetExplored()
 
         return (
-            encode_state(self.state),
+            encode_state(self.state, version=self.encoder_version),
             reward,
             terminated,
             truncated,

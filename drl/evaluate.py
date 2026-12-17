@@ -7,7 +7,7 @@ import torch
 
 from drl.environment import PacmanEnv
 from drl.model import DQN
-
+from drl.state_encoder import checkpoint_encoder_version
 
 def evaluate(checkpoint_path, episodes, seed):
 
@@ -23,7 +23,8 @@ def evaluate(checkpoint_path, episodes, seed):
 
     env = PacmanEnv(
         layout_name=config["LAYOUT"],
-        max_steps=config["MAX_STEPS"]
+        max_steps=config["MAX_STEPS"],
+        encoder_version=checkpoint_encoder_version(checkpoint)
     )
 
     model = DQN(

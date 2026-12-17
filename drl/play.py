@@ -7,7 +7,10 @@ import torch
 
 from drl.framework import load_layout, RandomGhost
 from drl.environment import ACTIONS
-from drl.state_encoder import encode_state
+from drl.state_encoder import (
+    encode_state,
+    checkpoint_encoder_version
+)
 from drl.model import DQN
 
 from game import Agent
@@ -30,11 +33,12 @@ class DQNPlayer(Agent):
         )
 
         self.model.eval()
-
+        self.encoder_version = checkpoint_encoder_version(checkpoint)
+        
     @torch.inference_mode()
     def getAction(self, state):
 
-        obs = encode_state(state)
+        obs = encode_state(state,version=self.encoder_version)
 
         x = torch.as_tensor(
             obs, dtype=torch.float32

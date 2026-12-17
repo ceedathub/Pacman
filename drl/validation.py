@@ -5,16 +5,17 @@ import torch
 
 from drl.environment import PacmanEnv
 
-
 def validate(model, layout_name, max_steps,
-             episodes, seed, device):
+             episodes, seed, device,
+             encoder_version=1):
 
     if episodes <= 0:
         raise ValueError("Episodes must be positive")
 
     env = PacmanEnv(
         layout_name=layout_name,
-        max_steps=max_steps
+        max_steps=max_steps,
+        encoder_version=encoder_version
     )
 
     scores = []

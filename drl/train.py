@@ -113,6 +113,9 @@ def load_checkpoint(agent, path, obs_shape, args):
 
     saved_config = checkpoint["config"]
 
+    if saved_config.get("ENCODER_VERSION", 1) != config.ENCODER_VERSION:
+        raise ValueError("Incompatible encoder version")
+    
     keys = [
         "LAYOUT",
         "MAX_STEPS",
@@ -197,7 +200,8 @@ def train(args):
     # Initialize environment
     env = PacmanEnv(
         layout_name=config.LAYOUT,
-        max_steps=config.MAX_STEPS
+        max_steps=config.MAX_STEPS,
+        encoder_version=config.ENCODER_VERSION
     )
 
     state, info = env.reset(seed=config.SEED)
@@ -282,7 +286,8 @@ def train(args):
             max_steps=config.MAX_STEPS,
             episodes=config.VALIDATION_EPISODES,
             seed=config.VALIDATION_SEED,
-            device=agent.device
+            device=agent.device,
+            encoder_version=config.ENCODER_VERSION
         )
 
         win_rate = metrics["win_rate"]
