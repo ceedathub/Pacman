@@ -7,3 +7,7 @@ venv/
 .DS_Store
 results/*.jsonl
 results/tmp/
+checkpoints/
+runs/
+*.pth
+*.pt
