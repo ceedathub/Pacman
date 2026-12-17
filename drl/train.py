@@ -115,6 +115,11 @@ def load_checkpoint(agent, path, obs_shape, args):
 
     if saved_config.get("ENCODER_VERSION", 1) != config.ENCODER_VERSION:
         raise ValueError("Incompatible encoder version")
+
+    # Old checkpoints use ordinary DQN and unscaled rewards.
+    for key, default in (("DOUBLE_DQN", False), ("REWARD_SCALE", 1.0)):
+        if saved_config.get(key, default) != getattr(config, key):
+            raise ValueError(f"Incompatible config: {key}")
     
     keys = [
         "LAYOUT",
@@ -216,7 +221,9 @@ def train(args):
         batch_size=config.BATCH_SIZE,
         buffer_capacity=config.BUFFER_SIZE,
         target_update=config.TARGET_UPDATE_INTERVAL,
-        device=args.device
+        device=args.device,
+        double_dqn=config.DOUBLE_DQN,
+        reward_scale=config.REWARD_SCALE
     )
 
     # Create output directories
@@ -350,6 +357,9 @@ def train(args):
     print("Layout:", config.LAYOUT)
     print("Observation shape:", obs_shape)
     print("Episodes:", args.episodes)
+    print("Algorithm:", "Double DQN" if agent.double_dqn else "DQN")
+    print("Reward scale:", agent.reward_scale)
+    print("Learning rate:", config.LEARNING_RATE)
     print("Training started!")
  
     try:
@@ -377,7 +387,9 @@ def train(args):
                 "mean_loss",
                 "avg_score_100",
                 "win_rate_100",
-                "train_steps"
+                "train_steps",
+                "mean_abs_q",
+                "mean_abs_td_error"
             ])
 
             # Training loop
@@ -390,6 +402,7 @@ def train(args):
                 episode_reward = 0.0
                 episode_steps = 0
                 losses = []
+                q_stats = []
 
                 while not done:
 
@@ -441,6 +454,7 @@ def train(args):
                                 )
 
                             losses.append(loss)
+                            q_stats.append(agent.last_q_stats)
 
                     # 6. Move to next state
                     state = next_state
@@ -468,6 +482,11 @@ def train(args):
                     if losses else None
                 )
 
+                mean_abs_q, mean_abs_td_error = (
+                    np.mean(q_stats, axis=0).tolist()
+                    if q_stats else (None, None)
+                )
+
                 # Write CSV log
                 writer.writerow([
                     episode,
@@ -482,7 +501,9 @@ def train(args):
                     mean_loss,
                     avg_score,
                     win_rate,
-                    agent.train_steps
+                    agent.train_steps,
+                    mean_abs_q,
+                    mean_abs_td_error
                 ])
 
                 log_file.flush()
@@ -523,18 +544,12 @@ def train(args):
                         obs_shape,
                         args
                     )
-                if episode % config.SAVE_INTERVAL == 0:
 
-                    save_checkpoint(
-                        agent,
-                        checkpoint_dir / f"dqn_{episode}.pt",
-                        episode,
-                        global_step,
-                        obs_shape,
-                        args
-                    )
-
-                # Save the latest checkpoint
+                # Full checkpoint includes replay and RNG; avoid writing it every episode.
+                if (
+                    episode % config.LATEST_SAVE_INTERVAL == 0
+                    or episode == args.episodes
+                ):
                     save_checkpoint(
                         agent,
                         checkpoint_dir / "dqn_latest.pt",
@@ -558,15 +573,6 @@ def train(args):
             args
         )
 
-        save_checkpoint(
-            agent,
-            checkpoint_dir / "dqn_latest.pt",
-            args.episodes,
-            global_step,
-            obs_shape,
-            args,
-            full=True
-        )
         print("Training completed!")
         print("Total updates:", agent.train_steps)
         print("Logs:", run_dir)

@@ -1,6 +1,7 @@
 
 # drl/agent.py
 
+import math
 import random
 import numpy as np
 import torch
@@ -21,7 +22,9 @@ class DQNAgent:
         batch_size=64,
         buffer_capacity=50000,
         target_update=1000,
-        device=None
+        device=None,
+        double_dqn=False,
+        reward_scale=1.0
     ):
         self.device = torch.device(
             device or (
@@ -34,6 +37,11 @@ class DQNAgent:
         self.batch_size = batch_size
         self.target_update = target_update
         self.train_steps = 0
+        self.double_dqn = bool(double_dqn)
+        self.reward_scale = float(reward_scale)
+        if not math.isfinite(self.reward_scale) or self.reward_scale <= 0:
+            raise ValueError("reward_scale must be finite and positive")
+        self.last_q_stats = None
 
         # Policy Network
         self.policy_net = DQN(
@@ -119,6 +127,38 @@ class DQNAgent:
 
         self.memory.push(transition)
 
+    @torch.no_grad()
+    def compute_targets(self, rewards, next_states, terminated, next_masks):
+        # Terminal transitions have no future Q-value.
+        next_q = torch.zeros_like(rewards)
+        active = ~terminated
+
+        if active.any():
+            masks = next_masks[active]
+            if not masks.any(dim=1).all():
+                raise ValueError("Non-terminal state has no legal action")
+
+            active_states = next_states[active]
+            target_values = self.target_net(active_states)
+
+            if self.double_dqn:
+                # Online network selects the best legal action.
+                policy_values = self.policy_net(active_states)
+                policy_values = policy_values.masked_fill(~masks, -torch.inf)
+                next_actions = policy_values.argmax(dim=1, keepdim=True)
+
+                # Target network evaluates that action.
+                next_q[active] = target_values.gather(
+                    1, next_actions
+                ).squeeze(1)
+            else:
+                # Original DQN for controlled comparisons.
+                target_values = target_values.masked_fill(~masks, -torch.inf)
+                next_q[active] = target_values.max(dim=1).values
+
+        # Keep raw rewards in replay and logs; scale only the training target.
+        return rewards * self.reward_scale + self.gamma * next_q
+
     def update(self):
 
         if len(self.memory) < self.batch_size:
@@ -178,41 +218,29 @@ class DQNAgent:
         ).squeeze(1)
 
         # Bellman target
-        with torch.no_grad():
-
-            next_q = torch.zeros_like(rewards)
-            active = ~terminated
-
-            if active.any():
-
-                masks = next_masks[active]
-
-                if not masks.any(dim=1).all():
-                    raise ValueError(
-                        "Non-terminal state has no legal action"
-                    )
-
-                values = self.target_net(
-                    next_states[active]
-                )
-
-                values = values.masked_fill(
-                    ~masks, -torch.inf
-                )
-
-                next_q[active] = values.max(dim=1).values
-
-            target_q = rewards + self.gamma * next_q
+        target_q = self.compute_targets(
+            rewards, next_states, terminated, next_masks
+        )
 
         # Loss and backpropagation
         loss = self.loss_fn(current_q, target_q)
+        if not torch.isfinite(loss).item():
+            raise RuntimeError("Non-finite loss detected before optimizer step")
+
+        # Diagnostics in the network's reward units.
+        with torch.no_grad():
+            self.last_q_stats = tuple(torch.stack((
+                current_q.abs().mean(),
+                (target_q - current_q).abs().mean()
+            )).cpu().tolist())
 
         self.optimizer.zero_grad()
         loss.backward()
 
         nn.utils.clip_grad_norm_(
             self.policy_net.parameters(),
-            max_norm=10.0
+            max_norm=10.0,
+            error_if_nonfinite=True
         )
 
         self.optimizer.step()

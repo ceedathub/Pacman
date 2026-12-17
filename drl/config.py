@@ -11,6 +11,10 @@ LEARNING_RATE = 0.0001
 GAMMA = 0.99
 BATCH_SIZE = 64
 
+# DQN variants (rewards are scaled only in the Bellman target)
+DOUBLE_DQN = True
+REWARD_SCALE = 0.01
+
 # Experience Replay
 BUFFER_SIZE = 50000
 WARMUP_STEPS = 1000
@@ -28,6 +32,7 @@ TARGET_UPDATE_INTERVAL = 1000  # Optimizer updates
 # Logging
 LOG_INTERVAL = 10
 SAVE_INTERVAL = 100
+LATEST_SAVE_INTERVAL = 25  # Full replay-buffer checkpoint
 CHECKPOINT_DIR = "checkpoints"
 
 # Hardware
