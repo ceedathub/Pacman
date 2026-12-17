@@ -2,7 +2,7 @@
 # drl/config.py
 
 # Environment
-LAYOUT = "testClassic"
+LAYOUT = "smallClassic"
 MAX_STEPS = 1000
 SEED = 42
 
