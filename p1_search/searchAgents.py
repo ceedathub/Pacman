@@ -663,7 +663,8 @@ class HeuristicAgent(Agent):
                 timer = max(timer - 1, 0)
         return danger
 
-    def getAction(self, state):
+    def score_actions(self, state):
+        """Return {action: (survival, heuristic value)}; call once per move."""
         current = state.getPacmanPosition()
         self.history = (self.history + [current])[-12:]
         food = state.getFood().asList()
@@ -721,4 +722,9 @@ class HeuristicAgent(Agent):
                         value -= 12 * depth
             return survival(pos, 0), value
 
-        return max(state.getLegalActions(0), key=evaluate)
+        return {action: evaluate(action)
+                for action in state.getLegalActions(0)}
+
+    def getAction(self, state):
+        scores = self.score_actions(state)
+        return max(scores, key=scores.get)

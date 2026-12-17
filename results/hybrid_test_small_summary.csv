@@ -1,0 +1,5 @@
+layout,agent,alpha,safety,seed,episodes,wins,win_rate,avg_score,avg_steps,truncated,avg_decision_ms
+smallClassic,random,,,2000000,200,0,0.0,-440.995,38.095,0,0.005113702485455995
+smallClassic,heuristic,,,2000000,200,184,92.0,1387.975,91.975,0,0.1609262516815747
+smallClassic,dqn,,,2000000,200,160,80.0,1407.815,125.685,0,0.583007327829411
+smallClassic,hybrid,1.0,max,2000000,200,191,95.5,1585.195,142.055,0,0.7240637077257276
